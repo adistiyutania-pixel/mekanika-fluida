@@ -3,11 +3,6 @@ EAS Fisika Terapan Kelas 1C dengan anggota kelompok: Adisti Yutania Putri (20422
 
 # Analisis Aliran Tak Tunak dan Efek Hisap pada Pipa Sedot Semprotan Nyamuk Pompa Tangan
 
-Tugas Besar Fisika Terapan: Mekanika Fluida
-Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember (ITS)
-
-**Penulis:** Adisti Yutania P (2042261077) · Balinda Nona D N (2042261106)
-
 Repositori ini berisi kode simulasi, skrip validasi, skrip grafik, dan naskah LaTeX untuk paper tentang dinamika aliran cairan pada semprotan nyamuk pompa tangan (*flit gun*) selama satu kali dorongan piston. Semua angka, tabel, dan grafik di paper dibuat otomatis dari kode, jadi seluruh hasil bisa diulang dengan satu perintah.
 
 ---
