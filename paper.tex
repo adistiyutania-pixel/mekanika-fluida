@@ -1,0 +1,744 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,array,multirow,tabularx}
+\usepackage[labelfont=bf,labelsep=period,font=small]{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,patterns,decorations.pathreplacing}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+% --- istilah dalam bahasa Indonesia ---
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\refname}{Daftar Pustaka}
+\newcommand{\dd}{\mathrm{d}}
+
+% --- angka hasil simulasi (dibuat otomatis, jangan diedit manual) ---
+\input{hasil.tex}
+\input{validasi_ringkas.tex}
+
+\setlength{\parskip}{3pt}\setlength{\emergencystretch}{2em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.8}\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Analisis Aliran Tak Tunak dan Efek Hisap\\[2pt]
+pada Pipa Sedot Semprotan Nyamuk Pompa Tangan\\[2pt]
+Selama Satu Siklus Dorongan Piston\par}
+\vspace{10pt}
+{\large Adisti Yutania P (2042261077) dan Balinda Nona D N (2042261106)\par}
+\vspace{4pt}
+Departemen Teknik Instrumentasi, Fakultas Vokasi\\
+Institut Teknologi Sepuluh Nopember (ITS), Surabaya 60111, Indonesia\\
+\texttt{2042261077@student.its.ac.id}; \texttt{2042261106@student.its.ac.id}\\[6pt]
+Desember 2026
+\end{center}
+
+\begin{abstract}
+\noindent
+Semprotan nyamuk pompa tangan mengangkat cairan dari tabung melalui pipa sedot kecil
+memakai penurunan tekanan yang ditimbulkan jet udara di ujung pipa. Penelitian ini
+mengkaji dinamika aliran tak tunak kolom cairan di dalam pipa sedot selama satu siklus
+dorongan piston untuk mengukur pengaruh diameter nosel udara ($d_n$), tinggi angkat cairan
+($h$), dan durasi dorongan ($T$) terhadap waktu mulai semprot, debit puncak, dan volume
+cairan per dorongan. Model satu dimensi yang memuat persamaan kontinuitas udara, penurunan
+tekanan hisap dengan faktor empiris hasil pengukuran literatur, berat kolom cairan, rugi
+masuk, dan gesekan laminar Hagen--Poiseuille dirumuskan sebagai persamaan diferensial
+biasa dengan pensaklaran dua tahap, lalu diintegrasikan dengan metode Runge--Kutta orde
+keempat (RK4) menggunakan Python. Sifat fluida, koefisien rugi, dan faktor hisap diambil
+dari buku teks dan data eksperimen yang dipublikasikan. Verifikasi terhadap solusi analitik
+Riccati menunjukkan konvergensi orde keempat ($p = \ordeAkhir$), uji kesetimbangan energi
+mekanik menghasilkan selisih relatif \GalatEnergi\%, dan validasi silang dengan pemecah
+adaptif \texttt{ode45} menghasilkan selisih relatif kecepatan cairan paling besar
+$\ValMaksU$. Pada kondisi acuan, cairan baru menyembur $\tunda$~ms setelah kecepatan jet
+melampaui nilai kritis $\vkrit$~m/s, dan satu dorongan menghasilkan $\Vacuan$~mL cairan,
+atau $\rasioAcuan$ kali prediksi model kuasi-tunak. Pengecilan diameter nosel dari 4,0~mm
+menjadi 3,0~mm memperbesar volume per dorongan $\RasioVdn$ kali, sedangkan kenaikan tinggi
+angkat dari 2~cm menjadi 6~cm menurunkan volume sebesar $\PersenH$\%. Terakhir, dirancang
+rantai pengukuran berbasis sensor tekanan diferensial, enkoder, dan sel beban untuk
+validasi eksperimen.
+
+\vspace{4pt}\noindent
+\textbf{Kata kunci:} mekanika fluida; persamaan Bernoulli; aliran tak tunak; semprotan
+pompa tangan; integrasi Runge--Kutta; rantai pengukuran instrumentasi
+\end{abstract}
+
+%======================================================================
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Semprotan nyamuk pompa tangan (\emph{flit gun}) masih banyak dipakai di rumah tangga
+Indonesia karena murah dan tidak memerlukan listrik. Alat ini terdiri atas silinder
+berpiston, nosel udara kecil di ujung silinder, tabung cairan, dan pipa sedot vertikal yang
+ujung atasnya berada tepat di depan nosel. Contoh koleksi museum dari tahun 1928--1939
+berukuran 31,8~cm $\times$ 12,1~cm $\times$ 8,9~cm~\cite{shi}, sehingga panjang langkah
+piston dan tinggi tabung berada pada orde belasan sentimeter. Ketika piston didorong, udara
+dipaksa keluar melalui nosel yang luasnya jauh lebih kecil sehingga kecepatannya meningkat
+tajam sesuai persamaan kontinuitas~\cite{munson,cengel}. Tekanan di ujung pipa sedot turun,
+sehingga tekanan atmosfer pada permukaan cairan mendorong cairan naik melalui pipa. Setelah
+mencapai ujung pipa, cairan dipecah oleh aliran udara menjadi butiran halus~\cite{lefebvre}.
+
+Buku teks umumnya menjelaskan alat ini dengan menerapkan persamaan Bernoulli pada jet udara:
+cairan naik jika $\tfrac12\rho_a v_j^2$ melebihi $\rho_l g h$~\cite{halliday}. Hattori dan
+Yamagishi~\cite{hattori} menunjukkan secara eksperimen bahwa penjelasan tersebut kurang
+tepat, karena tekanan di dalam jet bebas sama dengan tekanan atmosfer. Penurunan tekanan
+justru muncul akibat aliran udara yang berbelok di sekitar ujung pipa sedot yang sebagian
+berada di dalam jet. Besarnya penurunan tekanan tetap sebanding dengan tekanan dinamis jet,
+tetapi dengan faktor yang bergantung pada geometri dan harus diukur. Selain itu, penjelasan
+statis mengabaikan dua hal: dorongan tangan hanya berlangsung sekitar setengah detik, dan
+kolom cairan di dalam pipa memiliki inersia. Akibatnya, volume cairan yang benar-benar keluar
+per dorongan tidak dapat dihitung dari model statis saja.
+
+Dari sudut pandang fisika terapan dan teknik instrumentasi, semprotan pompa tangan
+merupakan sistem yang ideal untuk menghubungkan konsep dasar mekanika fluida (kontinuitas,
+tekanan dinamis, tekanan hidrostatik, dan gesekan viskos)~\cite{munson,white,halliday}
+dengan pengukuran berbasis sensor. Prinsip fisisnya sama dengan prinsip venturimeter,
+tabung Pitot, dan manometer yang dipakai sebagai alat ukur aliran di
+industri~\cite{white,cengel}. Kerangka studi kasus dalam penelitian ini, yaitu rumusan
+kasus, penurunan model, implementasi numerik yang dapat diulang, verifikasi dan batas
+validasi, eksperimen numerik, serta kaitan dengan instrumentasi, mengikuti modul Fisika
+Terapan~\cite{radhy}.
+
+\subsection{Rumusan Masalah}
+Penelitian ini menjawab dua pertanyaan penelitian kuantitatif:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,label=(RQ\arabic*)]
+\item Berapa kecepatan jet kritis, dan berapa lama keterlambatan semprot akibat inersia
+kolom cairan dibandingkan dengan prediksi kuasi-tunak?
+\item Bagaimana variasi $d_n \in \{3{,}0;\,3{,}5;\,4{,}0\}$~mm,
+$h \in \{2;\,4;\,6\}$~cm, dan $T \in \{0{,}30;\,0{,}50;\,0{,}80\}$~s mengubah volume cairan
+per dorongan?
+\end{enumerate}
+
+\subsection{Tujuan Penelitian}
+Penelitian ini memiliki tiga tujuan: (1) menurunkan dan memverifikasi simulasi numerik RK4
+yang dapat direproduksi untuk aliran tak tunak di pipa sedot semprotan nyamuk; (2) mengukur
+pengaruh terpisah dari $d_n$, $h$, dan $T$ terhadap waktu mulai semprot ($t_{\text{on}}$),
+durasi semprot, debit puncak ($Q_{\text{maks}}$), dan volume per dorongan ($V$); serta
+(3) merancang rantai instrumentasi untuk mengukur tekanan hisap, gerak piston, dan volume
+semprotan dalam batas resolusi dan laju pencuplikan yang ditetapkan.
+
+%======================================================================
+\section{Model Fisis dan Penurunan Persamaan}
+\subsection{Asumsi Pemodelan}
+Sistem dimodelkan sebagai dua subsistem yang terkopel satu arah: (i) aliran udara dari
+silinder melalui nosel, yang menentukan penurunan tekanan di ujung pipa sedot; dan
+(ii) kolom cairan di dalam pipa sedot, yang bergerak akibat penurunan tekanan tersebut.
+Lima asumsi menentukan batas keberlakuan model:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item Udara dan cairan tak termampatkan, yang wajar untuk bilangan Mach di bawah
+0,3~\cite{white,cengel}.
+\item Silinder tidak bocor dan aliran udara melalui nosel dianggap kuasi-tunak.
+\item Penurunan tekanan di ujung pipa sebanding dengan tekanan dinamis jet,
+$\Delta p_s = C\,\tfrac12\rho_a v_j^2$, dengan faktor hisap $C$ diambil dari pengukuran
+Hattori dan Yamagishi~\cite{hattori}.
+\item Aliran cairan di pipa sedot satu dimensi dan laminar, dengan gesekan
+Hagen--Poiseuille dan koefisien rugi masuk $K$~\cite{munson,white}.
+\item Tegangan permukaan, atomisasi, dan turunnya permukaan cairan selama satu dorongan
+diabaikan.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.92, >=Stealth, font=\small]
+  % silinder
+  \draw[thick] (0,2) -- (5,2); \draw[thick] (0,3.2) -- (5,3.2);
+  \draw[thick] (0,2) -- (0,2.3); \draw[thick] (0,2.9) -- (0,3.2);
+  % piston dan batang
+  \fill[gray!45] (1.6,2.03) rectangle (1.9,3.17);
+  \draw[thick] (1.6,2.03) rectangle (1.9,3.17);
+  \draw[very thick] (-1.2,2.6) -- (1.6,2.6);
+  \fill[gray!70] (-1.5,2.2) rectangle (-1.2,3.0);
+  \draw[->,thick,blue!70!black] (-0.6,3.5) -- (0.6,3.5) node[midway,above]{$v_p(t)$};
+  % dimensi piston
+  \draw[<->] (3.2,2.05) -- (3.2,3.15) node[midway,right]{$D_p$};
+  % nosel
+  \draw[thick] (5,3.2) -- (5.9,2.68); \draw[thick] (5,2) -- (5.9,2.52);
+  \draw[<->] (6.05,2.52) -- (6.05,2.68);
+  \node[right] at (6.0,2.95) {$d_n$};
+  % jet
+  \foreach \y in {2.53,2.6,2.67} \draw[->,red!70!black] (6.2,\y) -- (8.6,\y);
+  \node[red!70!black,below] at (7.9,2.45) {$v_j(t)$};
+  \node[red!70!black] at (7.9,3.25) {$p_{\text{atm}} - \Delta p_s$};
+  % tabung cairan
+  \fill[blue!12] (5.4,-1.4) rectangle (8.2,0);
+  \draw[thick] (5.4,0.8) -- (5.4,-1.4) -- (8.2,-1.4) -- (8.2,0.8);
+  \draw[blue!60!black] (5.4,0) -- (8.2,0);
+  \node[blue!60!black,right] at (8.2,0) {$p_{\text{atm}}$};
+  % pipa sedot
+  \fill[white] (6.6,-0.7) rectangle (6.8,2.4);
+  \fill[blue!35] (6.6,-0.7) rectangle (6.8,1.1);
+  \draw[thick] (6.6,-0.7) -- (6.6,2.4); \draw[thick] (6.8,-0.7) -- (6.8,2.4);
+  \draw[blue!60!black,thick] (6.6,1.1) -- (6.8,1.1);
+  % dimensi h, s, z
+  \draw[<->] (4.7,0) -- (4.7,2.4) node[midway,left]{$h$};
+  \draw[dashed,gray] (4.7,2.4) -- (6.6,2.4);
+  \draw[<->] (4.7,-0.7) -- (4.7,0) node[midway,left]{$s$};
+  \draw[dashed,gray] (4.7,-0.7) -- (6.6,-0.7);
+  \draw[<->,green!50!black] (7.1,0) -- (7.1,1.1) node[midway,right]{$z(t)$};
+  \draw[->,purple,thick] (6.7,0.3) -- (6.7,0.8);
+  \node[purple,right] at (7.25,-0.5) {$u(t)$, $d_t$};
+  \draw[purple] (7.25,-0.5) -- (6.8,0.5);
+  \node at (2.5,1.6) {silinder pompa};
+  \node at (6.8,-1.75) {tabung cairan};
+\end{tikzpicture}
+\caption{Skema semprotan nyamuk pompa tangan. Piston berdiameter $D_p$ bergerak dengan
+kecepatan $v_p(t)$ dan mendorong udara keluar melalui nosel berdiameter $d_n$ dengan
+kecepatan $v_j(t)$. Tekanan di ujung pipa sedot turun sebesar $\Delta p_s$. Pipa sedot
+berdiameter $d_t$ tercelup sedalam $s$ di bawah permukaan cairan dan ujung atasnya berada
+setinggi $h$ di atas permukaan. Meniskus berada pada ketinggian $z(t)$ dan cairan bergerak
+dengan kecepatan $u(t)$.}
+\label{fig:skema}
+\end{figure}
+
+\subsection{Aliran Udara pada Silinder dan Nosel}
+Seperti ditunjukkan pada Gambar~\ref{fig:skema}, kekekalan massa udara tak termampatkan
+antara permukaan piston dan penampang nosel memberikan~\cite{munson,cengel}:
+\begin{equation}
+A_p v_p(t) = A_n v_j(t) \quad\Longrightarrow\quad
+v_j(t) = v_p(t)\left(\frac{D_p}{d_n}\right)^{2},
+\label{eq:kontinuitas}
+\end{equation}
+dengan $A_p = \pi D_p^2/4$ dan $A_n = \pi d_n^2/4$; untuk ukuran acuan, kecepatan jet
+$\Rasio$ kali kecepatan piston. Gerak tangan selama satu dorongan dimodelkan sebagai profil
+sinus setengah gelombang dengan panjang langkah $S$ dan durasi $T$:
+\begin{equation}
+v_p(t) = \frac{\pi S}{2T}\sin\!\left(\frac{\pi t}{T}\right), \qquad 0 \le t \le T,
+\label{eq:vp}
+\end{equation}
+dan $v_p = 0$ untuk $t > T$, sehingga $\int_0^T v_p\,\dd t = S$. Penurunan tekanan di ujung
+pipa sedot dinyatakan sebagai pecahan dari tekanan dinamis jet~\cite{munson,hattori}:
+\begin{equation}
+\Delta p_s(t) = C\,\tfrac12 \rho_a v_j(t)^2 .
+\label{eq:bernoulli}
+\end{equation}
+Faktor $C = 1$ setara dengan penerapan langsung persamaan Bernoulli, sedangkan $C < 1$
+menyatakan bahwa sebagian tekanan dinamis tidak terkonversi menjadi hisapan.
+
+\subsection{Syarat Statis Kenaikan Cairan}
+Cairan dapat mencapai ujung pipa jika $C\,\tfrac12\rho_a v_j^2 > \rho_l g h$, sehingga
+kecepatan jet kritisnya adalah
+\begin{equation}
+v_{\text{krit}} = \sqrt{\frac{2\rho_l g h}{C\rho_a}} .
+\label{eq:vkrit}
+\end{equation}
+Untuk $h = 4$~cm, air pada 20~°C, dan $C = 1$, persamaan~\eqref{eq:vkrit} memberikan
+$v_{\text{krit}} = \vkrit$~m/s.
+
+\subsection{Persamaan Gerak Kolom Cairan}
+Kolom cairan di pipa sedot membentang dari ujung bawah (kedalaman $s$) sampai meniskus
+(ketinggian $z$), dengan panjang $\ell(z) = s + z_c$ dan $z_c = \min(z,h)$. Hukum II Newton
+pada kolom bermassa $\rho_l A_t \ell$ melibatkan tekanan di ujung bawah
+$p_{\text{atm}} + \rho_l g s - \tfrac12\rho_l(1+K)u|u|$, tekanan di atas meniskus
+$p_{\text{atm}} - \Delta p_s$, berat kolom $\rho_l g(s + z_c)$, dan gesekan laminar
+$32\mu_l \ell u/d_t^2$~\cite{munson,white}. Setelah suku $p_{\text{atm}}$ dan
+$\rho_l g s$ saling menghapus, diperoleh
+\begin{equation}
+\rho_l\,\ell(z)\,\frac{\dd u}{\dd t}
+= \Delta p_s(t) - \rho_l g\,z_c - \tfrac12\rho_l(1+K)\,u|u| - \frac{32\mu_l\,\ell(z)}{d_t^2}\,u .
+\label{eq:momentum}
+\end{equation}
+Pada \emph{tahap~1} ($z < h$) meniskus naik dengan $\dd z/\dd t = u$. Pada \emph{tahap~2}
+($z \ge h$, $u > 0$) meniskus tertahan di ujung pipa dan cairan keluar dengan debit
+\begin{equation}
+Q(t) = u(t)\,\frac{\pi d_t^2}{4}, \qquad V = \int Q\,\dd t .
+\label{eq:debit}
+\end{equation}
+Jika $u$ berbalik negatif setelah dorongan berakhir, sistem kembali ke tahap~1 dan cairan
+turun ke tabung.
+
+\subsection{Kesetimbangan Energi Mekanik}
+Perkalian persamaan~\eqref{eq:momentum} dengan $A_t u$ lalu integrasi terhadap waktu
+menghasilkan
+\begin{equation}
+W_s = \Delta K_{\text{kol}} + W_g + E_f + E_k + E_o ,
+\label{eq:energi}
+\end{equation}
+dengan $W_s = \int A_t u\,\Delta p_s\,\dd t$ kerja hisap jet,
+$W_g = \int \rho_l g A_t z_c u\,\dd t$ kerja melawan gravitasi,
+$E_f = \int A_t (32\mu_l\ell/d_t^2) u^2\,\dd t$ disipasi gesekan,
+$E_k = \int \tfrac12\rho_l K A_t u^2|u|\,\dd t$ rugi masuk, dan $E_o$ energi kinetik yang
+dibawa keluar semburan, sedangkan $K_{\text{kol}} = \tfrac12\rho_l A_t \ell u^2$.
+Persamaan~\eqref{eq:energi} adalah bentuk teorema usaha--energi~\cite{halliday,radhy} dan
+dipakai sebagai uji verifikasi.
+
+\subsection{Parameter Sistem}
+Parameter acuan dirangkum pada Tabel~\ref{tab:param}. Sifat air dan udara diambil dari
+tabel sifat fluida pada 20~°C~\cite{cengel}. Pipa sedot dianggap menjorok ke dalam cairan
+(\emph{re-entrant}), sehingga koefisien rugi masuknya $K = 0{,}8$~\cite{munson}. Faktor
+hisap diambil dari pengukuran Hattori dan Yamagishi~\cite{hattori} pada atomizer berpipa
+3~mm dengan kecepatan udara 27~m/s: penurunan tekanan di ujung pipa sedot bernilai
+$-4{,}4\times10^{2}$~Pa untuk pipa udara bundar dan $-2{,}3\times10^{2}$~Pa untuk pipa udara
+setengah lingkaran. Dibandingkan dengan tekanan dinamis $\tfrac12\rho_a U^2 \approx 439$~Pa,
+nilai ini setara dengan $C \approx 1{,}0$ dan $C \approx 0{,}52$. Nilai $C = 1{,}0$ dipakai
+sebagai acuan karena nosel semprotan berpenampang bundar. Durasi dorongan acuan
+$T = 0{,}50$~s memberikan kecepatan piston puncak $\VpMax$~m/s, sedangkan $T = 0{,}30$~s
+memberikan 1,05~m/s, yang masih berada dalam rentang kecepatan tangan puncak 1,0--1,6~m/s
+hasil pengukuran gerak dorong-tarik manusia~\cite{resnick}. Panjang langkah dan tinggi
+tabung dipilih agar sesuai dengan dimensi luar semprotan Flit~\cite{shi}. Diameter piston,
+diameter pipa sedot, dan kedalaman celup tidak tersedia di literatur sehingga merupakan
+estimasi penulis yang harus diganti dengan hasil ukur jangka sorong pada alat yang diuji.
+Satu dorongan acuan memindahkan $\Vtotal$~cm$^3$ udara.
+
+\begin{table}[htbp]
+\centering
+\caption{Parameter geometris dan fisis acuan sistem semprotan nyamuk pompa tangan
+beserta sumbernya.}
+\label{tab:param}
+\small
+\begin{tabular}{p{4.3cm}cr p{5.0cm}}
+\toprule
+\textbf{Parameter} & \textbf{Simbol} & \textbf{Nilai} & \textbf{Sumber / Dasar} \\
+\midrule
+Percepatan gravitasi & $g$ & 9,81 m/s$^2$ & Gravitasi standar~\cite{halliday} \\
+Massa jenis udara & $\rho_a$ & 1,204 kg/m$^3$ & Udara 20~°C, 1 atm~\cite{cengel} \\
+Massa jenis cairan & $\rho_l$ & 998 kg/m$^3$ & Air 20~°C~\cite{cengel} \\
+Viskositas dinamis cairan & $\mu_l$ & $1{,}002\times10^{-3}$ Pa$\cdot$s & Air 20~°C~\cite{cengel} \\
+Tegangan permukaan & $\sigma$ & 0,073 N/m & Air 20~°C~\cite{cengel} \\
+Cepat rambat bunyi & $c$ & 343 m/s & Udara 20~°C~\cite{cengel} \\
+Koefisien rugi masuk & $K$ & 0,8 & Masukan menjorok~\cite{munson} \\
+Faktor hisap & $C$ & 1,0 & Pipa udara bundar~\cite{hattori} \\
+Durasi satu dorongan & $T$ & 0,50 s & $v_{p,\text{maks}}$ di bawah rentang~\cite{resnick} \\
+Panjang langkah piston & $S$ & 0,20 m & Sesuai panjang alat 31,8 cm~\cite{shi} \\
+Tinggi angkat acuan & $h$ & 4 cm & Sesuai tinggi alat 12,1 cm~\cite{shi} \\
+Diameter nosel udara & $d_n$ & 3,5 mm & Orde pipa atomizer 3 mm~\cite{hattori} \\
+Diameter piston & $D_p$ & 35 mm & Estimasi penulis (perlu diukur) \\
+Diameter dalam pipa sedot & $d_t$ & 1,0 mm & Estimasi penulis (perlu diukur) \\
+Kedalaman celup pipa & $s$ & 2 cm & Estimasi penulis (perlu diukur) \\
+\midrule
+Kecepatan jet kritis & $v_{\text{krit}}$ & \vkrit{} m/s & Dihitung dengan Pers.~\eqref{eq:vkrit} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Metode Numerik dan Keterulangan Hasil}
+\subsection{Formulasi Ruang Keadaan}
+Untuk menyelesaikan persamaan~\eqref{eq:momentum} secara numerik, sistem ditulis sebagai
+persamaan ruang keadaan orde satu dengan vektor keadaan
+$\mathbf{y}(t) = [z,\,u,\,V,\,W_s,\,W_g,\,E_f,\,E_k,\,E_o]^{\mathsf T}$, dimulai dari
+keadaan diam ($z = 0$, $u = 0$, seluruh integral bernilai nol):
+\begin{equation}
+\frac{\dd z}{\dd t} = u\,(1 - \chi), \qquad
+\frac{\dd u}{\dd t} = \frac{\Delta p_s - \rho_l g z_c - \tfrac12\rho_l(1+K)u|u|
+- 32\mu_l \ell u/d_t^2}{\rho_l \ell}, \qquad
+\frac{\dd V}{\dd t} = A_t u\,\chi ,
+\label{eq:ruangkeadaan}
+\end{equation}
+dengan $\chi = 1$ pada tahap~2 dan $\chi = 0$ pada keadaan lain. Lima komponen terakhir
+adalah integral energi persamaan~\eqref{eq:energi}.
+
+\subsection{Implementasi Python dan Integrasi Runge--Kutta}
+Persamaan keadaan diintegrasikan pada selang $t \in [0;\,1{,}0]$~s menggunakan pemecah
+Runge--Kutta orde keempat klasik~\cite{butcher} yang diimplementasikan dalam Python~3
+(\texttt{semprot\_sim.py}) dengan langkah waktu tetap $\Delta t = 10^{-4}$~s
+(\Langkah{} langkah). Seluruh konstanta dan variasi parameter dipusatkan dalam kamus
+\texttt{CONFIG}, lengkap dengan komentar sumber tiap nilai. Implementasi RK4 ditulis
+ter-vektorisasi dengan NumPy, sehingga fungsi yang sama dapat menyelesaikan satu kasus atau
+seribu kasus Monte Carlo sekaligus.
+
+\subsection{Alur Kerja dan Keterulangan Hasil}
+Simulasi acak memakai \emph{seed} tetap (\Seed) sehingga keluaran bersifat deterministik.
+Skrip mengekspor berkas \texttt{.dat} berpemisah spasi dan menulis seluruh angka dalam paper
+ini ke \texttt{hasil.tex}, sehingga tidak ada angka yang diketik ulang secara manual.
+
+{\sloppy Alur kerja lengkap terdiri atas tiga tahap berurutan: (1) simulasi dengan Python
+(\texttt{semprot\_sim.py}) yang menghasilkan data \texttt{.dat}; (2) validasi dengan MATLAB
+(\texttt{validasi\_matlab.m}) yang menyelesaikan ulang persamaan~\eqref{eq:ruangkeadaan}
+secara independen dan membandingkannya dengan data Python; dan (3) visualisasi dengan
+Gnuplot (\texttt{plot\_figures.gp}), yang hanya dijalankan setelah seluruh kasus dinyatakan
+lulus validasi. Skrip validasi menuliskan ulang persamaan gerak tanpa memakai kode Python
+dan menyelesaikannya dengan \texttt{ode45}, metode Dormand--Prince orde 4(5) berlangkah
+adaptif~\cite{dormand,shampine}, dengan toleransi relatif $10^{-10}$ dan absolut
+$10^{-12}$. Skrip ini kompatibel dengan MATLAB maupun GNU Octave; hasil yang dilaporkan di
+sini diperoleh dengan GNU Octave versi \OctVer{} (Python \PyVer, NumPy \NpVer). Ketiga tahap
+dijalankan dengan satu perintah \texttt{make}.\par}
+
+%======================================================================
+\section{Verifikasi dan Batas Validitas}
+\subsection{Uji Konvergensi terhadap Solusi Analitik}
+Jika kolom cairan sudah penuh ($z = h$) dan kecepatan jet dibuat konstan
+($v_j = 50$~m/s), persamaan~\eqref{eq:momentum} tereduksi menjadi persamaan Riccati dengan
+koefisien tetap $\rho_l L\,\dd u/\dd t = a_0 - b_0 u - c_0 u^2$, dengan $L = s + h$,
+$a_0 = \Delta p_s - \rho_l g h$, $b_0 = 32\mu_l L/d_t^2$, dan $c_0 = \tfrac12\rho_l(1+K)$.
+Untuk $u(0) = 0$, solusi eksaknya adalah
+\begin{equation}
+u_{\text{eksak}}(t) = \frac{u_+ - r(t)\,u_-}{1 - r(t)}, \qquad
+r(t) = \frac{u_+}{u_-}\exp\!\left[-\frac{c_0(u_+ - u_-)}{\rho_l L}\,t\right],
+\label{eq:riccati}
+\end{equation}
+dengan $u_\pm = \bigl(-b_0 \pm \sqrt{b_0^2 + 4a_0c_0}\bigr)/(2c_0)$ akar-akar ruas kanan.
+Kecepatan tunaknya adalah $u_+ = \uPlus$~m/s. Pembagian dua langkah integrasi pada
+$\Delta t \in \{0{,}008;\,0{,}004;\,0{,}002;\,0{,}001\}$~s menurunkan galat mutlak maksimum
+$\lVert u_{\text{RK4}} - u_{\text{eksak}}\rVert_\infty$ dari $\EmaxKasar$~m/s menjadi
+$\Emax$~m/s. Orde konvergensi teramati
+$p = \log_2(E_{\Delta t}/E_{\Delta t/2}) \approx \OrdeMin$--$\OrdeMaks$ (Tabel~\ref{tab:verif}
+dan Gambar~\ref{fig:konvkuasi}, kiri) sesuai dengan ketelitian teoretis RK4 orde
+keempat~\cite{butcher}.
+
+\subsection{Uji Kesetimbangan Energi dan Limit Kuasi-Tunak}
+Untuk kondisi acuan yang nonlinear dan mengandung pensaklaran tahap ($\Delta t = 10^{-4}$~s),
+kerja hisap kumulatif $W_s = \Ws$~mJ sesuai dengan jumlah ruas kanan
+persamaan~\eqref{eq:energi}, yaitu $\SisiKanan$~mJ, dengan selisih relatif hanya
+\GalatEnergi\%.
+
+Model statis seharusnya menjadi limit model dinamik untuk dorongan yang sangat lambat.
+Untuk mengujinya, $T$ diperpanjang dari 0,10~s hingga 8,0~s dengan $S$ diskalakan sebanding
+$T$ agar amplitudo $v_j$ tetap. Rasio volume model dinamik terhadap model kuasi-tunak naik
+monoton dari $\rasioCepat$ menjadi $\rasioLambat$ (Gambar~\ref{fig:konvkuasi}, kanan).
+
+\begin{table}[htbp]
+\centering
+\caption{Verifikasi kuantitatif pemecah RK4 terhadap solusi analitik
+persamaan~\eqref{eq:riccati} dan kesetimbangan energi mekanik pada kondisi acuan.}
+\label{tab:verif}
+\small
+\begin{tabular}{cccc}
+\toprule
+\textbf{Langkah Waktu} $\Delta t$ [s] & \textbf{Galat Maks.} [m/s] &
+\textbf{Galat Norma $L_2$} [m/s] & \textbf{Orde Teramati} $p$ \\
+\midrule
+\tabinput{tab_konvergensi.tex}
+\midrule
+\multicolumn{4}{l}{Uji energi ($\Delta t = 10^{-4}$~s, acuan): $W_s = \Ws$~mJ,
+ruas kanan $= \SisiKanan$~mJ, galat $= \GalatEnergi$\%.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.495\textwidth]{gambar/konvergensi.pdf}\hfill
+\includegraphics[width=0.495\textwidth]{gambar/kuasi_tunak.pdf}
+\caption{Kiri: galat maksimum RK4 terhadap solusi analitik Riccati; garis putus-putus
+menunjukkan kemiringan orde empat. Kanan: rasio volume model dinamik terhadap model
+kuasi-tunak dengan amplitudo kecepatan jet dibuat tetap.}
+\label{fig:konvkuasi}
+\end{figure}
+
+\subsection{Validasi Silang dengan \texttt{ode45}}
+Sebelum data digambar, seluruh tujuh simulasi (satu kondisi acuan dan tiga pasang variasi
+parameter) divalidasi menggunakan \texttt{validasi\_matlab.m}. Kriteria kelulusan
+ditetapkan sebelum validasi dijalankan: selisih relatif maksimum kecepatan cairan $u$ dan
+selisih relatif volume akhir $V$ antara RK4 (Python) dan \texttt{ode45} harus di bawah
+$10^{-3}$. Kriteria ini dipilih lebih longgar karena ruas kanan
+persamaan~\eqref{eq:ruangkeadaan} tidak kontinu saat pensaklaran tahap.
+Tabel~\ref{tab:validasi} menunjukkan bahwa seluruh kasus lulus, dengan selisih relatif $u$
+paling besar $\ValMaksU$ dan selisih relatif $V$ paling besar $\ValMaksV$. Sebagai
+pemeriksaan tambahan, \texttt{ode45} untuk kasus analitik persamaan~\eqref{eq:riccati}
+memberikan galat maksimum $\OdeAnalitik$~m/s.
+
+\begin{table}[htbp]
+\centering
+\caption{Hasil validasi independen data Python (RK4, $\Delta t = 10^{-4}$~s) terhadap
+\texttt{ode45} (toleransi relatif $10^{-10}$).}
+\label{tab:validasi}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Kasus} & \textbf{Selisih rel.} & \textbf{Selisih rel.} & $V$ \textbf{Python} &
+$V$ \textbf{ode45} & \textbf{Status} \\
+ & \textbf{maks.} $u$ & $V$ & [mL] & [mL] & \\
+\midrule
+\tabinput{tab_validasi.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gambar~\ref{fig:selisih} menunjukkan bahwa selisih $u_{\text{Python}} - u_{\text{ode45}}$
+praktis nol sampai $t \approx \tBalik$~s, lalu muncul ketika cairan berbalik arah dan sistem
+berpindah dari tahap~2 ke tahap~1. Pemecah langkah tetap hanya mendeteksi pensaklaran dengan
+ketelitian satu langkah, sehingga galat lokal di titik itu berorde satu. Uji sensitivitas
+mendukung penjelasan ini: volume akhir Python berubah dari $\VswKasar$~mL
+($\Delta t = 4\times10^{-4}$~s) ke $\VswAcuan$~mL ($\Delta t = 10^{-4}$~s) dan
+$\VswHalus$~mL ($\Delta t = 2{,}5\times10^{-5}$~s), yaitu bergerak menuju nilai
+\texttt{ode45}. Selisih sekitar $10^{-5}$~mL ini jauh di bawah ketidakpastian pengukuran
+laboratorium.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{gambar/selisih_validasi.pdf}
+\caption{Selisih kecepatan cairan antara simulasi Python (RK4) dan \texttt{ode45} pada
+kondisi acuan ($d_n = 3{,}5$~mm, $h = 4$~cm, $T = 0{,}50$~s).}
+\label{fig:selisih}
+\end{figure}
+
+\subsection{Batas Validitas Model}
+\label{sec:batas}
+Model satu dimensi ini memiliki lima batasan fisis:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Ketermampatan udara.} Pada kondisi acuan, $Ma = \Mach$ sehingga anggapan
+udara tak termampatkan masih wajar. Pada $T = 0{,}30$~s, $Ma = \MaTA$ sudah melewati batas
+0,3~\cite{white,cengel}, sehingga persamaan~\eqref{eq:bernoulli} mulai kurang tepat.
+\item \textbf{Aliran berkembang penuh.} Seluruh bilangan Reynolds ($\ReMin$--$\ReMaks$) di
+bawah 2300 sehingga aliran laminar~\cite{cengel}, tetapi panjang masuk
+$L_e \approx 0{,}05\,Re\,d_t = \LentryMm$~mm~\cite{cengel} sebanding dengan panjang pipa
+60~mm. Rugi gesek sebenarnya lebih besar, sehingga model cenderung melebih-lebihkan volume.
+\item \textbf{Faktor hisap $C$.} Hattori dan Yamagishi~\cite{hattori} menunjukkan bahwa
+hisapan berasal dari aliran berbelok di sekitar ujung pipa, bukan dari tekanan di dalam jet.
+Nilai $C$ karenanya bergantung pada bentuk nosel dan posisi ujung pipa, dan pengukuran mereka
+memberi rentang 0,52--1,0. Pada $C = 0{,}52$, kecepatan jet kritis naik menjadi
+$\VkritCrendah$~m/s dan volume per dorongan turun $\PersenC$\% menjadi $\VCrendah$~mL.
+\item \textbf{Tegangan permukaan.} Kenaikan kapiler air di dalam pipa kaca berdiameter 1~mm,
+$h_{\text{kap}} = 4\sigma\cos\theta/(\rho_l g d_t)$, dapat mencapai $\Hkap$~cm untuk sudut
+kontak mendekati nol~\cite{munson}, sebanding dengan $h$. Pada pipa plastik dan insektisida
+berbasis minyak efek ini lebih kecil, tetapi tidak dapat diabaikan sepenuhnya.
+\item \textbf{Atomisasi dan kebocoran.} Ukuran butiran tidak dimodelkan~\cite{lefebvre},
+dan kebocoran piston menurunkan $v_j$ efektif.
+\end{enumerate}
+
+%======================================================================
+\section{Hasil Eksperimen Numerik dan Analisis}
+\subsection{Respons Transien Kondisi Acuan}
+Gambar~\ref{fig:transien} menunjukkan respons satu dorongan acuan. Kecepatan jet naik
+mengikuti profil sinus hingga mencapai puncak $\vjmax$~m/s pada $t = 0{,}25$~s, yang
+setara dengan penurunan tekanan $\dpmax$~Pa dan bilangan Mach $\Mach$. Menurut syarat
+statis, cairan mulai keluar ketika $v_j > \vkrit$~m/s, yaitu pada $t_{\text{qs}} = \tqs$~s,
+tetapi model dinamik menunjukkan semburan baru dimulai pada $t_{\text{on}} = \ton$~s
+(terlambat $\tunda$~ms). Tepat setelah ambang terlampaui, kelebihan tekanan masih kecil dan
+kolom cairan perlu waktu untuk dipercepat. Semburan berlangsung $\dur$~s dengan debit puncak
+$\Qmax$~mL/s. Debit melonjak tiba-tiba pada $t_{\text{on}}$ karena cairan tiba di ujung pipa
+dengan kecepatan yang sudah tidak nol.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.495\textwidth]{gambar/acuan_transien.pdf}\hfill
+\includegraphics[width=0.495\textwidth]{gambar/acuan_meniskus.pdf}
+\caption{Transien satu dorongan acuan. Kiri: kecepatan jet $v_j(t)$ dan debit semprotan
+$Q(t)$. Kanan: tinggi meniskus $z(t)$ dan kecepatan cairan $u(t)$ di pipa sedot.}
+\label{fig:transien}
+\end{figure}
+
+Gambar~\ref{fig:transien} (kanan) memperlihatkan meniskus mencapai ujung pipa pada
+$t_{\text{on}}$ dan tertahan selama semburan. Kecepatan cairan maksimum $\umax$~m/s
+($Re = \ReAcuan$). Setelah dorongan berakhir, cairan berbalik arah pada $t = \tBalik$~s dan
+kembali ke permukaan tabung sekitar $t = \tKembali$~s, sesuai pengamatan bahwa semprotan
+harus dipompa berulang kali.
+
+Gambar~\ref{fig:energi} menampilkan anggaran energi mekanik kumulatif. Dari kerja hisap
+total $W_s = \Ws$~mJ, sebanyak $\PctF$\% habis sebagai gesekan viskos di dinding pipa,
+$\PctG$\% dipakai untuk melawan gravitasi, $\PctO$\% terbawa sebagai energi kinetik
+semburan, dan $\PctK$\% hilang sebagai rugi masuk. Gesekan mendominasi karena rugi
+Hagen--Poiseuille sebanding dengan $1/d_t^2$ dan pipa sedot sangat sempit~\cite{white}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{gambar/energi.pdf}
+\caption{Anggaran energi mekanik kumulatif kolom cairan pada kondisi acuan.}
+\label{fig:energi}
+\end{figure}
+
+\subsection{Pengaruh Diameter Nosel, Tinggi Angkat, dan Durasi Dorongan}
+Tiga eksperimen terkendali satu faktor dijalankan, masing-masing pada tiga taraf diskret,
+dengan seluruh parameter lain dibuat tetap pada nilai acuan (Tabel~\ref{tab:kasus}). Kurva
+debitnya ditunjukkan pada Gambar~\ref{fig:dn} dan~\ref{fig:T} (kiri).
+
+\begin{table}[htbp]
+\centering
+\caption{Ringkasan eksperimen numerik terkendali dengan variasi diameter nosel ($d_n$),
+tinggi angkat ($h$), dan durasi dorongan ($T$).}
+\label{tab:kasus}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Kasus} & $v_{j,\text{maks}}$ & $t_{\text{on}}$ & \textbf{Durasi} &
+$Q_{\text{maks}}$ & $V$ & $Re_{\text{maks}}$ & $Ma_{\text{maks}}$ \\
+ & [m/s] & [s] & \textbf{semprot} [s] & [mL/s] & [mL] & [--] & [--] \\
+\tabinput{tab_kasus.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.495\textwidth]{gambar/variasi_dn.pdf}\hfill
+\includegraphics[width=0.495\textwidth]{gambar/variasi_h.pdf}
+\caption{Debit semprotan $Q(t)$. Kiri (Eksperimen Terkendali 1): variasi diameter nosel
+$d_n$. Kanan (Eksperimen Terkendali 2): variasi tinggi angkat $h$.}
+\label{fig:dn}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.495\textwidth]{gambar/variasi_T.pdf}\hfill
+\includegraphics[width=0.495\textwidth]{gambar/monte_carlo.pdf}
+\caption{Kiri (Eksperimen Terkendali 3): debit semprotan $Q(t)$ untuk variasi durasi
+dorongan $T$. Kanan: histogram volume per dorongan dari 1000 dorongan acak.}
+\label{fig:T}
+\end{figure}
+
+\subsection{Analisis Penskalaan dan Efisiensi Energi}
+Hasil parametrik pada Tabel~\ref{tab:kasus} menunjukkan tiga sensitivitas fisis yang
+berbeda:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{Sensitivitas sangat kuat terhadap diameter nosel
+($\Delta p_s \propto d_n^{-4}$).} Menurut persamaan~\eqref{eq:kontinuitas}
+dan~\eqref{eq:bernoulli}, kecepatan jet sebanding dengan $d_n^{-2}$ sehingga penurunan
+tekanan sebanding dengan $d_n^{-4}$. Pengecilan nosel dari 4,0~mm ke 3,0~mm menaikkan
+$\Delta p_{s,\text{maks}}$ sebesar $\RasioDpdn$ kali (dari $\DpdnC$~Pa ke $\DpdnA$~Pa), tetapi
+volume per dorongan naik lebih besar lagi, yaitu $\RasioVdn$ kali (dari $\VdnC$~mL ke
+$\VdnA$~mL). Penguatan ini terjadi karena semburan juga dimulai lebih awal ($t_{\text{on}}$
+turun dari $\TondnC$~s ke $\TondnA$~s). Nosel yang tersumbat endapan insektisida karenanya
+sangat menurunkan kinerja alat.
+\item \textbf{Efek ambang terhadap tinggi angkat ($v_{\text{krit}} \propto \sqrt{h}$).}
+Ketika cairan di tabung berkurang, $h$ bertambah. Kenaikan $h$ dari 2~cm ke 6~cm menurunkan
+volume sebesar $\PersenH$\% (dari $\VhA$~mL ke $\VhC$~mL) meskipun kecepatan jet sama, dan
+keterlambatan semprot naik dari $\TundahA$~ms ke $\TundahC$~ms. Ini menjelaskan mengapa
+semprotan melemah ketika isi tabung tinggal sedikit.
+\item \textbf{Sensitivitas terhadap kecepatan dorongan ($\Delta p_s \propto T^{-2}$).}
+Untuk panjang langkah tetap, kecepatan piston puncak sebanding dengan $1/T$, sehingga
+penurunan tekanan sebanding dengan $T^{-2}$. Memperpendek dorongan dari 0,80~s ke 0,30~s
+menaikkan volume $\RasioVT$ kali (dari $\VTC$~mL ke $\VTA$~mL). Pada $T = 0{,}80$~s,
+semburan baru dimulai pada $t = \TonTC$~s, sehingga sebagian besar langkah piston hanya
+mendorong udara. Dorongan $T = 0{,}30$~s menghasilkan $Ma = \MaTA$, sedikit di atas batas
+tak termampatkan (Subbagian~\ref{sec:batas}).
+\end{itemize}
+
+Dari sisi efisiensi, energi kinetik jet udara satu dorongan acuan adalah
+$\int \tfrac12\rho_a A_n v_j^3\,\dd t = \Eudara$~mJ, sedangkan kerja yang diterima cairan
+hanya $\Ws$~mJ ($\Efisiensi$\%). Hampir seluruh energi tangan dipakai untuk mempercepat
+udara yang diperlukan untuk memecah cairan menjadi kabut~\cite{lefebvre}; alat ini efektif
+sebagai pengabut, tetapi tidak efisien sebagai pompa cairan.
+
+\subsection{Variabilitas Dorongan Tangan}
+Untuk menaksir pengaruh dorongan tangan yang tidak pernah identik, dilakukan simulasi
+Monte Carlo 1000 dorongan dengan durasi $T \sim \mathcal{N}(0{,}50;\,0{,}08^2)$~s dan
+panjang langkah $S \sim \mathcal{N}(0{,}20;\,0{,}02^2)$~m (dipotong pada batas fisis yang
+wajar), memakai \emph{seed}~\Seed. Gambar~\ref{fig:T} (kanan) menunjukkan volume per
+dorongan rata-rata $\VmcMean$~mL dengan simpangan baku $\VmcStd$~mL (koefisien variasi
+$\VmcCV$\%), dengan rentang $\VmcMin$--$\VmcMax$~mL. Menjalankan ulang skrip menghasilkan
+sebaran yang identik hingga digit terakhir.
+
+%======================================================================
+\section{Kaitan dengan Instrumentasi}
+\label{sec:instrumen}
+\subsection{Analogi dengan Alat Ukur Aliran}
+Semprotan pompa tangan memakai hubungan yang sama dengan alat ukur aliran berbasis beda
+tekanan, hanya arahnya dibalik. Tabung Pitot dan venturimeter mengukur beda tekanan
+$\Delta p$ untuk menghitung kecepatan aliran $v = \sqrt{2\Delta p/\rho}$, sedangkan
+semprotan memakai kecepatan jet untuk menghasilkan beda tekanan~\cite{white,cengel}. Pipa
+sedot itu sendiri berperilaku seperti manometer: pada keadaan setimbang, tinggi kolom
+cairan yang tertahan menunjukkan besar penurunan tekanan. Karena itu, model pada
+Bagian~2 dapat dipakai langsung untuk menafsirkan pembacaan sensor tekanan yang dipasang
+pada alat.
+
+\subsection{Rancangan Rantai Pengukuran}
+Untuk validasi eksperimen dan kalibrasi $C$, diusulkan rantai instrumentasi tiga sensor
+(Tabel~\ref{tab:instrumen}):
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Rantai tekanan hisap ($\Delta p_s$).} Ujung pipa sedot dihubungkan sementara
+ke sensor tekanan diferensial piezoresistif MPXV5004DP (rentang 0--3,92~kPa, sensitivitas
+1,0~V/kPa)~\cite{mpx5004}. Dengan ADC 10~bit pada 5~V, resolusinya $\ResADC$~Pa per LSB
+($\ResADCpct$\% dari $\dpmax$~Pa). Sensor ini jenuh untuk $T = 0{,}30$~s ($\DpTA$~Pa),
+sehingga kasus tersebut memerlukan sensor 0--10~kPa. Hasil ukur langsung memberikan
+$C = \Delta p_{s,\text{ukur}}/(\tfrac12\rho_a v_j^2)$.
+\item \textbf{Rantai gerak piston ($v_p$).} Enkoder rotari 600~PPR pada puli tali 16~mm
+yang diikat ke batang piston, dengan dekode kuadratur $\times4$, memberikan resolusi
+$\ResEnc$~mm. Pada $v_p = \VpMax$~m/s laju pulsa mencapai $\LajuEnc$~kHz, sehingga diperlukan
+antarmuka enkoder perangkat keras. Alternatif murahnya adalah video gerak lambat 240~fps.
+\item \textbf{Rantai volume semprotan ($V$).} Tabung diletakkan di atas sel beban 1~kg
+dengan ADC 24~bit HX711 yang bekerja pada 10 atau 80 cuplikan per detik~\cite{hx711}. Karena
+satu dorongan hanya $\Vacuan$~mL, ditimbang 20 dorongan (sekitar $\VduaPuluh$~g), sehingga
+resolusi 0,01~g setara ketidakpastian sekitar 0,4\%.
+\item \textbf{Pencuplikan dan ketidakpastian.} Sinyal tekanan berfrekuensi dasar
+$1/T = 2$~Hz dengan tepi tajam saat semburan dimulai, sehingga $f_s = 1$~kHz dengan tapis RC
+100~Hz cukup untuk mencegah \emph{aliasing}. Ketidakpastian jangka sorong $\pm0{,}02$~mm pada
+$d_n$ menghasilkan ketidakpastian $\UnsDn$\% pada $\Delta p_s$ karena $\Delta p_s \propto
+d_n^{-4}$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Usulan rantai pengukuran instrumentasi yang menghubungkan variabel fisis dengan
+perangkat keras sensor, pengondisian sinyal, dan batas operasional.}
+\label{tab:instrumen}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}p{2.2cm}>{\raggedright}p{2.9cm}
+>{\raggedright}p{3.0cm}>{\raggedright}p{2.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Variabel Target} & \textbf{Sensor / Transduser} & \textbf{Pengondisian Sinyal \& DAQ} &
+\textbf{Resolusi \& Rentang} & \textbf{Batas Operasional} \\
+\midrule
+Tekanan hisap $\Delta p_s(t)$ & MPXV5004DP, diferensial, 0--3,92 kPa~\cite{mpx5004} &
+Tapis RC 100 Hz + ADC 10 bit, $f_s = 1$ kHz & $\ResADC$ Pa/LSB; 0--3920 Pa &
+Jenuh pada $T \le 0{,}30$ s; gunakan sensor 0--10 kPa \\
+\addlinespace
+Posisi dan kecepatan piston $v_p(t)$ & Enkoder rotari 600 PPR + puli tali 16 mm &
+Dekode kuadratur $\times4$ pada timer mikrokontroler & $\ResEnc$ mm; laju pulsa hingga $\LajuEnc$ kHz &
+Tali harus tegang; turunan numerik perlu ditapis \\
+\addlinespace
+Volume per dorongan $V$ & Sel beban 1 kg & HX711 24 bit, 10/80 cuplikan per detik~\cite{hx711} &
+$\approx 0{,}01$ g; 0--1000 g & Rata-rata 20 dorongan; hindari getaran meja \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Kesimpulan}
+Simulasi dinamika aliran tak tunak pada pipa sedot semprotan nyamuk pompa tangan berbasis
+Runge--Kutta orde keempat yang dapat direproduksi telah dikembangkan, diverifikasi, dan
+dihubungkan dengan rantai pengukuran sensor. Parameter fluida, koefisien rugi, dan faktor
+hisap diambil dari sumber terpublikasi. Pembandingan analitik ($p = \ordeAkhir$, galat
+maksimum $\Emax$~m/s), kesetimbangan energi mekanik (selisih \GalatEnergi\%), dan uji limit
+kuasi-tunak (rasio volume $\rasioLambat$ pada dorongan sangat lambat) mengonfirmasi
+ketelitian numerik model, dan validasi independen dengan \texttt{ode45} menghasilkan
+selisih relatif paling besar $\ValMaksV$ untuk seluruh kasus.
+
+Untuk RQ1, kecepatan jet kritis pada kondisi acuan adalah $\vkrit$~m/s, tetapi akibat inersia
+kolom cairan semburan baru dimulai $\tunda$~ms setelah ambang tersebut terlampaui, sehingga
+volume per dorongan ($\Vacuan$~mL) hanya $\rasioAcuan$ kali prediksi model statis. Untuk RQ2,
+volume per dorongan paling sensitif terhadap diameter nosel ($\RasioVdn$ kali untuk
+$d_n = 3{,}0$ dibanding $4{,}0$~mm), menurun $\PersenH$\% ketika tinggi angkat bertambah dari
+2~cm ke 6~cm, dan naik $\RasioVT$ kali ketika durasi dorongan dipersingkat dari 0,80~s ke
+0,30~s. Secara praktis, semprotan sebaiknya dipompa cepat, tabung diisi sebelum hampir
+kosong, dan nosel dijaga bersih. Diameter piston, diameter pipa sedot, dan kedalaman celup
+perlu diukur langsung, dan faktor $C$ perlu dikalibrasi dengan rantai sensor yang diusulkan
+sebelum model dipakai secara kuantitatif.
+
+\begin{thebibliography}{99}
+\bibitem{munson} Bruce R. Munson, Theodore H. Okiishi, Wade W. Huebsch, and Alric P.
+Rothmayer. \emph{Fundamentals of Fluid Mechanics}. John Wiley \& Sons, Hoboken, NJ, USA,
+7th edition, 2013.
+\bibitem{white} Frank M. White. \emph{Fluid Mechanics}. McGraw-Hill, New York, NY, USA,
+7th edition, 2011.
+\bibitem{radhy} Ahmad Radhy. \emph{Modul Fisika Terapan Part 1: Dinamika Rotasi}.
+Departemen Teknik Instrumentasi, Fakultas Vokasi ITS, Surabaya, Indonesia, 1.0 edition, 2026.
+\bibitem{halliday} David Halliday, Robert Resnick, and Jearl Walker. \emph{Fundamentals of
+Physics}. John Wiley \& Sons, Hoboken, NJ, USA, 11th edition, 2018.
+\bibitem{cengel} Yunus A. Çengel and John M. Cimbala. \emph{Fluid Mechanics: Fundamentals
+and Applications}. McGraw-Hill Education, New York, NY, USA, 4th edition, 2018.
+\bibitem{hattori} Hirotsugu Hattori and Masatsugu Yamagishi. Experimental reconfirmation of
+Tani's theory about how an atomizer works. \emph{Journal of Chemical Engineering of Japan},
+40(9):724--729, 2007.
+doi:\href{https://doi.org/10.1252/jcej.07WE049}{10.1252/jcej.07WE049}.
+\bibitem{lefebvre} Arthur H. Lefebvre and Vincent G. McDonell. \emph{Atomization and
+Sprays}. CRC Press, Boca Raton, FL, USA, 2nd edition, 2017.
+\bibitem{shi} Science History Institute. Flit manual hand sprayer (after 1928--before 1939).
+Digital Collections, Philadelphia, PA, USA.
+\url{https://digital.sciencehistory.org/works/2z10wr14g}. Diakses 15 Desember 2026.
+\bibitem{resnick} Marc L. Resnick and Don B. Chaffin. Kinematics, kinetics, and
+psychophysical perceptions in symmetric and twisting pushing and pulling tasks.
+\emph{Human Factors}, 38(1):114--129, 1996.
+doi:\href{https://doi.org/10.1518/001872096778940778}{10.1518/001872096778940778}.
+\bibitem{butcher} John C. Butcher. \emph{Numerical Methods for Ordinary Differential
+Equations}. John Wiley \& Sons, Chichester, UK, 3rd edition, 2016.
+\bibitem{dormand} John R. Dormand and Peter J. Prince. A family of embedded Runge--Kutta
+formulae. \emph{Journal of Computational and Applied Mathematics}, 6(1):19--26, 1980.
+doi:\href{https://doi.org/10.1016/0771-050X(80)90013-3}{10.1016/0771-050X(80)90013-3}.
+\bibitem{shampine} Lawrence F. Shampine and Mark W. Reichelt. The MATLAB ODE suite.
+\emph{SIAM Journal on Scientific Computing}, 18(1):1--22, 1997.
+doi:\href{https://doi.org/10.1137/S1064827594276424}{10.1137/S1064827594276424}.
+\bibitem{mpx5004} Freescale Semiconductor. \emph{MPxx5004, 0 to 3.92 kPa, Differential and
+Gauge, Integrated Pressure Sensor}. Data Sheet, Rev. 12.1, 2015.
+\bibitem{hx711} Avia Semiconductor. \emph{HX711: 24-Bit Analog-to-Digital Converter (ADC)
+for Weigh Scales}. Data Sheet, V2.0.
+\end{thebibliography}
+
+\end{document}
